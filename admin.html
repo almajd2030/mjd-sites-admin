@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة تعديل مواقع MJD SITES</title>
+<style>
+:root{--maroon:#5A0B1F;--maroon2:#A51F3E;--gold:#C9952A;--bg:#FFF8F2;--ink:#2A1A1F;--soft:#6B5560;--line:#EADFD4}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,var(--maroon),var(--maroon2));color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:1rem;margin:0;font-weight:700}
+header .sp{flex:1}
+button{font:inherit;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
+.btn{background:var(--maroon);color:#fff;font-weight:700}
+.btn-gold{background:var(--gold);color:#2A1A1F;font-weight:700}
+.btn-ghost{background:#fff;color:var(--maroon);border:1px solid var(--line)}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:.8rem;color:var(--soft);margin:10px 0 4px}
+input,textarea,select{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:80px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{background:#fff;border:1px solid var(--line);color:var(--maroon);padding:8px 14px;border-radius:999px;font-size:.85rem}
+.tab.on{background:var(--maroon);color:#fff;border-color:var(--maroon)}
+.row{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:#fff}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t span{font-size:.75rem;color:var(--soft)}
+.mini{padding:7px 11px;font-size:.8rem}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:.85rem}
+.ok{background:#E8F6EC;color:#1E6B37}.err{background:#FDECEC;color:#8B1B1B}
+.hide{display:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.pill{font-size:.7rem;padding:3px 8px;border-radius:999px;background:#F4EBE3;color:var(--soft)}
+</style>
+</head>
+<body>
+<header>
+  <strong style="font-size:1.05rem">MJD SITES</strong>
+  <span style="opacity:.8;font-size:.8rem">لوحة التعديل</span>
+  <span class="sp"></span>
+  <select id="siteSel" style="width:auto;padding:7px 10px;border-radius:10px" hidden>
+    <option value="law">الراية للمحاماة</option>
+    <option value="edu">أفق للاستشارات</option>
+    <option value="clinic">عيادة ديمة</option>
+  </select>
+  <button class="btn-ghost mini" id="logoutBtn" hidden>خروج</button>
+</header>
+
+<div class="wrap">
+  <div id="msg" class="msg hide"></div>
+
+  <div class="card" id="loginCard">
+    <h2 style="margin:0 0 4px;font-size:1.05rem">دخول الإدارة</h2>
+    <p style="margin:0;color:var(--soft);font-size:.85rem">نفس حساب الإدارة اللي بتستخدمه في باقي منصات MJD.</p>
+    <form id="loginForm">
+      <label for="email">البريد الإلكتروني</label>
+      <input id="email" type="email" autocomplete="username" required dir="ltr" placeholder="name@example.com">
+      <label for="password">كلمة السر</label>
+      <input id="password" type="password" autocomplete="current-password" required dir="ltr">
+      <div style="margin-top:14px"><button class="btn" type="submit" id="loginBtn" style="width:100%">دخول</button></div>
+    </form>
+  </div>
+
+  <div id="app" class="hide">
+    <div class="tabs" id="tabs"></div>
+    <div id="view"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var SB = {
+    url: "https://benudjdxqvvrvxwgtqby.supabase.co",
+    key: "sb_publishable_q6bDwbr6tpsOiKZdsax4Jg_exqpQ_RK"
+  };
+  var SESSION_KEY = "mjd_sites_admin_v1";
+
+  /* shape of each collection: field -> {label, type} */
+  var COLLECTIONS = {
+    settings:  { table: "sites_settings", label: "الإعدادات", kv: true },
+    services:  { table: "sites_services", label: "الخدمات", fields: { title_ar:["الاسم عربي","text"], title_en:["الاسم إنجليزي","text"], desc_ar:["الوصف عربي","area"], desc_en:["الوصف إنجليزي","area"], icon:["الأيقونة","text"], price:["السعر","text"] } },
+    team:      { table: "sites_team", label: "الفريق", fields: { name_ar:["الاسم عربي","text"], name_en:["الاسم إنجليزي","text"], role_ar:["الدور عربي","text"], role_en:["الدور إنجليزي","text"], bio_ar:["نبذة عربي","area"], bio_en:["نبذة إنجليزي","area"], photo:["رابط الصورة","text"] } },
+    testimonials:{ table: "sites_testimonials", label: "آراء العملاء", fields: { name:["الاسم","text"], text_ar:["الرأي عربي","area"], text_en:["الرأي إنجليزي","area"], rating:["التقييم","text"] } },
+    gallery:   { table: "sites_gallery", label: "الصور", fields: { title_ar:["العنوان عربي","text"], title_en:["العنوان إنجليزي","text"], url:["رابط الصورة","text"], caption_ar:["تعليق عربي","text"], caption_en:["تعليق إنجليزي","text"] } },
+    posts:     { table: "sites_posts", label: "المقالات", fields: { title_ar:["العنوان عربي","text"], title_en:["العنوان إنجليزي","text"], body_ar:["المحتوى عربي","area"], body_en:["المحتوى إنجليزي","area"], cover:["رابط صورة الغلاف","text"] } },
+    partners:  { table: "sites_partners", label: "الشركاء", fields: { name_ar:["الاسم عربي","text"], name_en:["الاسم إنجليزي","text"], logo:["رابط الشعار","text"], url:["الرابط","text"] } },
+    messages:  { table: "sites_messages", label: "الرسائل", readonly: true, fields: { name:["الاسم","text"], phone:["الهاتف","text"], email:["البريد","text"], message:["الرسالة","area"], created_at:["التاريخ","text"] } }
+  };
+
+  var state = { session: null, site: "law", tab: "settings", rows: [], settings: [], editing: null };
+
+  var qs = function (s) { return document.querySelector(s); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (m) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]; }); }
+  function note(text, kind) {
+    var el = qs("#msg"); el.className = "msg " + (kind || "ok"); el.textContent = text;
+    clearTimeout(note._t); note._t = setTimeout(function () { el.className = "msg hide"; }, 5000);
+  }
+  function token() { return state.session && state.session.access_token ? state.session.access_token : SB.key; }
+  function headers(extra) {
+    var h = Object.assign({ apikey: SB.key, Authorization: "Bearer " + token(), "Content-Type": "application/json" }, extra || {});
+    return h;
+  }
+  function api(path, opts) {
+    return fetch(SB.url + "/rest/v1" + path, opts || { headers: headers() }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error("HTTP " + r.status + " " + t.slice(0, 200)); });
+      var ct = r.headers.get("content-type") || "";
+      return ct.indexOf("json") >= 0 ? r.json() : true;
+    });
+  }
+
+  /* ---------- auth ---------- */
+  function loadSession() {
+    try { var raw = localStorage.getItem(SESSION_KEY); if (raw) state.session = JSON.parse(raw); } catch (e) {}
+  }
+  function saveSession(s) {
+    state.session = s;
+    try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+  function login(e) {
+    e.preventDefault();
+    qs("#loginBtn").disabled = true;
+    fetch(SB.url + "/auth/v1/token?grant_type=password", {
+      method: "POST",
+      headers: { apikey: SB.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: qs("#email").value.trim(), password: qs("#password").value })
+    }).then(function (r) {
+      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error_description || j.msg || "بيانات الدخول غلط"); return j; });
+    }).then(function (j) {
+      saveSession({ access_token: j.access_token, refresh_token: j.refresh_token, email: (j.user && j.user.email) || "" });
+      boot();
+      note("تم الدخول");
+    }).catch(function (err) { note("تعذّر الدخول: " + err.message, "err"); })
+      .then(function () { qs("#loginBtn").disabled = false; });
+  }
+  function logout() { saveSession(null); qs("#app").classList.add("hide"); qs("#loginCard").classList.remove("hide"); qs("#logoutBtn").hidden = true; qs("#siteSel").hidden = true; }
+
+  /* ---------- data ---------- */
+  function loadTab() {
+    var c = COLLECTIONS[state.tab];
+    var path;
+    if (c.kv) path = "/sites_settings?site_key=eq." + state.site + "&select=key,value&order=key.asc";
+    else path = "/" + c.table + "?site_key=eq." + state.site + "&select=*" + (state.tab === "messages" ? "&order=created_at.desc" : "&order=sort.asc");
+    return api(path).then(function (rows) {
+      if (c.kv) state.settings = rows; else state.rows = rows;
+      renderView();
+    }).catch(function (err) { note("تعذّر التحميل: " + err.message, "err"); });
+  }
+
+  function renderTabs() {
+    qs("#tabs").innerHTML = Object.keys(COLLECTIONS).map(function (k) {
+      return '<button class="tab' + (state.tab === k ? " on" : "") + '" data-tab="' + k + '">' + esc(COLLECTIONS[k].label) + "</button>";
+    }).join("");
+  }
+
+  function renderView() {
+    var c = COLLECTIONS[state.tab];
+    if (c.kv) { renderSettings(); return; }
+    var fields = c.fields || {};
+    var titleKey = Object.keys(fields)[0] || "id";
+    var html = '<div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">' +
+      '<b style="flex:1">' + esc(c.label) + " · " + state.rows.length + "</b>" +
+      (c.readonly ? "" : '<button class="btn-gold mini" id="addBtn">+ إضافة</button>') + "</div>";
+    if (!state.rows.length) html += '<p style="color:var(--soft);font-size:.85rem;margin:0">مفيش صفوف لسه.</p>';
+    state.rows.forEach(function (r) {
+      var title = r[titleKey] || r.key || r.name || r.title_ar || ("#" + String(r.id || "").slice(0, 6));
+      var sub = [];
+      if (r.visible === false) sub.push("مخفي"); else if (!c.readonly) sub.push("ظاهر");
+      if (r.sort != null) sub.push("ترتيب " + r.sort);
+      html += '<div class="row"><div class="t"><b>' + esc(title) + "</b><span>" + esc(sub.join(" · ")) + "</span></div>";
+      if (!c.readonly) {
+        html += '<button class="btn-ghost mini" data-edit="' + esc(r.id) + '">تحرير</button>' +
+                '<button class="btn-ghost mini" data-toggle="' + esc(r.id) + '">' + (r.visible === false ? "إظهار" : "إخفاء") + "</button>" +
+                '<button class="btn-ghost mini" data-del="' + esc(r.id) + '">حذف</button>';
+      }
+      html += "</div>";
+    });
+    html += "</div>";
+    qs("#view").innerHTML = html;
+  }
+
+  function renderSettings() {
+    var html = '<div class="card"><b>نصوص الموقع وبياناته</b><p style="color:var(--soft);font-size:.8rem;margin:4px 0 12px">كل صف مفتاح وقيمته. عدّل اللي تحبه واضغط حفظ.</p>';
+    if (!state.settings.length) html += '<p style="color:var(--soft)">مفيش إعدادات لسه.</p>';
+    html += '<form id="settingsForm">';
+    state.settings.forEach(function (s, i) {
+      var long = String(s.value || "").length > 70;
+      html += '<label>' + esc(s.key) + "</label>" + (long
+        ? '<textarea name="k' + i + '">' + esc(s.value) + "</textarea>"
+        : '<input name="k' + i + '" value="' + esc(s.value) + '">');
+    });
+    html += '<div style="margin-top:14px"><button class="btn" type="submit">حفظ الإعدادات</button></div></form></div>';
+    qs("#view").innerHTML = html;
+    qs("#settingsForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var jobs = state.settings.map(function (s, i) {
+        var v = e.target["k" + i].value;
+        if (v === s.value) return Promise.resolve();
+        return api("/sites_settings?site_key=eq." + state.site + "&key=eq." + encodeURIComponent(s.key), {
+          method: "PATCH", headers: headers({ Prefer: "return=minimal" }), body: JSON.stringify({ value: v })
+        });
+      });
+      Promise.all(jobs).then(function () { note("اتحفظت الإعدادات — ظهرت على الموقع فورًا"); loadTab(); })
+        .catch(function (err) { note("تعذّر الحفظ: " + err.message, "err"); });
+    });
+  }
+
+  function openEditor(row) {
+    var c = COLLECTIONS[state.tab];
+    var fields = c.fields || {};
+    var html = '<div class="card"><b>' + (row ? "تحرير" : "إضافة") + " — " + esc(c.label) + "</b><form id=\"editForm\">";
+    Object.keys(fields).forEach(function (f) {
+      var meta = fields[f], val = row ? (row[f] == null ? "" : row[f]) : "";
+      html += "<label>" + esc(meta[0]) + "</label>" + (meta[1] === "area"
+        ? '<textarea name="' + f + '">' + esc(val) + "</textarea>"
+        : '<input name="' + f + '" value="' + esc(val) + '">');
+    });
+    html += '<div class="grid" style="margin-top:10px"><div><label>الترتيب</label><input name="sort" type="number" value="' + (row && row.sort != null ? row.sort : 0) + '"></div>' +
+            '<div><label>ظاهر في الموقع</label><select name="visible"><option value="true"' + (!row || row.visible !== false ? " selected" : "") + '>نعم</option><option value="false"' + (row && row.visible === false ? " selected" : "") + '>لا</option></select></div></div>';
+    html += '<div style="margin-top:14px;display:flex;gap:8px"><button class="btn" type="submit">حفظ</button><button class="btn-ghost" type="button" id="cancelBtn">إلغاء</button></div></form></div>';
+    qs("#view").innerHTML = html;
+    qs("#cancelBtn").onclick = renderView;
+    qs("#editForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var body = {};
+      Object.keys(fields).forEach(function (f) { body[f] = e.target[f].value; });
+      body.sort = Number(e.target.sort.value) || 0;
+      body.visible = e.target.visible.value === "true";
+      body.site_key = state.site;
+      var p = row
+        ? api("/" + c.table + "?id=eq." + encodeURIComponent(row.id), { method: "PATCH", headers: headers({ Prefer: "return=minimal" }), body: JSON.stringify(body) })
+        : api("/" + c.table, { method: "POST", headers: headers({ Prefer: "return=minimal" }), body: JSON.stringify(body) });
+      p.then(function () { note("اتحفظ — ظهر على الموقع فورًا"); loadTab(); })
+       .catch(function (err) { note("تعذّر الحفظ: " + err.message, "err"); });
+    });
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest ? e.target.closest("[data-tab],[data-edit],[data-toggle],[data-del],#addBtn") : null;
+    if (!t) return;
+    if (t.dataset.tab) { state.tab = t.dataset.tab; renderTabs(); loadTab(); return; }
+    if (t.id === "addBtn") { openEditor(null); return; }
+    var c = COLLECTIONS[state.tab];
+    if (t.dataset.edit) { var row = state.rows.filter(function (r) { return String(r.id) === t.dataset.edit; })[0]; openEditor(row); return; }
+    if (t.dataset.toggle) {
+      var r2 = state.rows.filter(function (r) { return String(r.id) === t.dataset.toggle; })[0];
+      api("/" + c.table + "?id=eq." + encodeURIComponent(r2.id), { method: "PATCH", headers: headers({ Prefer: "return=minimal" }), body: JSON.stringify({ visible: r2.visible === false }) })
+        .then(function () { note(r2.visible === false ? "اتظاهر" : "اتخفى"); loadTab(); })
+        .catch(function (err) { note("تعذّر التغيير: " + err.message, "err"); });
+      return;
+    }
+    if (t.dataset.del) {
+      if (!confirm("متأكد من الحذف؟")) return;
+      api("/" + c.table + "?id=eq." + encodeURIComponent(t.dataset.del), { method: "DELETE", headers: headers({ Prefer: "return=minimal" }) })
+        .then(function () { note("اتحذف"); loadTab(); })
+        .catch(function (err) { note("تعذّر الحذف: " + err.message, "err"); });
+      return;
+    }
+  });
+
+  qs("#loginForm").addEventListener("submit", login);
+  qs("#logoutBtn").addEventListener("click", logout);
+  qs("#siteSel").addEventListener("change", function (e) { state.site = e.target.value; loadTab(); });
+
+  function boot() {
+    if (!state.session || !state.session.access_token) {
+      qs("#loginCard").classList.remove("hide"); qs("#app").classList.add("hide");
+      qs("#logoutBtn").hidden = true; qs("#siteSel").hidden = true; return;
+    }
+    qs("#loginCard").classList.add("hide"); qs("#app").classList.remove("hide");
+    qs("#logoutBtn").hidden = false; qs("#siteSel").hidden = false;
+    renderTabs(); loadTab();
+  }
+
+  loadSession(); boot();
+})();
+</script>
+</body>
+</html>
